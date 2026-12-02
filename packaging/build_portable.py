@@ -6,6 +6,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / 'build' / 'portable'
@@ -31,7 +32,6 @@ def build():
                     '--specpath', str(WORK), '--add-data', f'{resource / "PortableIcon.png"}:Resources', *icon,
                     str(ROOT / 'portable' / 'app.py')], check=True)
     product = WORK / 'dist' / NAME
-    binary = product / (NAME + '.exe' if system == 'windows' else NAME)
     shutil.copy2(ROOT / 'README.md', product / 'README.md')
     licenses = product / 'Third-party notices'
     licenses.mkdir(exist_ok=True)
@@ -61,9 +61,16 @@ def build():
         for candidate in candidates[:1]:
             shutil.copy2(candidate, licenses / (label + '.txt'))
     runner = ['xvfb-run', '-a'] if system == 'linux' else []
-    subprocess.run([*runner, sys.executable, '-m', 'Tests.gui_portable', str(binary)], check=True, timeout=110)
-    archive = shutil.make_archive(str(DIST / f'iPod-Audio-{system}-{arch}'), kind, product.parent, product.name)
-    print(f'Built and smoke-tested: {archive}')
+    with tempfile.TemporaryDirectory(prefix='archive-test-', dir=WORK) as tmp:
+        staging = Path(tmp)
+        archive = shutil.make_archive(str(staging / f'iPod-Audio-{system}-{arch}'), kind, product.parent, product.name)
+        extracted = staging / 'extracted'
+        shutil.unpack_archive(archive, extracted)
+        binary = extracted / NAME / (NAME + '.exe' if system == 'windows' else NAME)
+        subprocess.run([*runner, sys.executable, '-m', 'Tests.gui_portable', str(binary)], check=True, timeout=110)
+        target = DIST / Path(archive).name
+        Path(archive).replace(target)
+    print(f'Built and smoke-tested: {target}')
 
 
 if __name__ == '__main__':

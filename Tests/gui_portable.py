@@ -26,7 +26,7 @@ def run(command):
             data = subprocess.check_output([ffprobe, '-v', 'error', '-of', 'json', '-show_streams', str(path)], timeout=20)
             audio = json.loads(data)['streams'][0]
             assert (audio['codec_name'], audio['sample_rate'], audio['channels'], audio['bits_per_raw_sample']) == ('alac', '44100', 2, '16')
-        print('PASS GUI: queue → Convert button → two valid ALAC outputs')
+        print('PASS GUI: queue -> Convert button -> two valid ALAC outputs')
 
 
 if __name__ == '__main__':
